@@ -6,11 +6,12 @@ on:
     tags: ['server-v*']
     paths:
       - 'server/**'
+      - 'bootstrap.sh'
       - 'assets/app.png'
       - 'package*.json'
       - '.github/workflows/server.yml'
   pull_request:
-    paths: ['server/**', 'assets/app.png', 'package*.json', '.github/workflows/server.yml']
+    paths: ['server/**', 'bootstrap.sh', 'assets/app.png', 'package*.json', '.github/workflows/server.yml']
   workflow_dispatch:
 
 permissions:
@@ -51,6 +52,7 @@ jobs:
         working-directory: server
         run: |
           bash -n deploy.sh
+          shellcheck -S warning ../bootstrap.sh install.sh deploy.sh
           bash test-deploy.sh
           go vet ./...
           go test -race ./...
@@ -60,6 +62,11 @@ jobs:
           test "$(./"$bin" version)" = "${{ steps.version.outputs.version }}"
           cp ../deploy.sh .
           sha256sum deploy.sh > deploy.sh.sha256
+          cp ../../bootstrap.sh .
+          sha256sum bootstrap.sh > bootstrap.sh.sha256
+      - name: Verify first install, repeat install and uninstall on a disposable VM
+        if: runner.environment == 'github-hosted'
+        run: bash server/test-install.sh "${{ steps.version.outputs.version }}"
       - uses: actions/upload-artifact@v4
         with:
           name: radar-server-${{ steps.version.outputs.version }}
@@ -67,6 +74,7 @@ jobs:
           path: |
             server/dist/radar-server-*
             server/dist/deploy.sh*
+            server/dist/bootstrap.sh*
 
   release:
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/server-v')
@@ -84,4 +92,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" packages/* --repo "$GITHUB_REPOSITORY" \
-            --verify-tag --latest=false --title "Radar Server ${{ needs.build.outputs.version }}" --generate-notes
+            --verify-tag --latest=false --title "Radar Server ${{ needs.build.outputs.version }}" \
+            --notes-file <(printf '%s\n' 'Linux 一键安装（amd64 / arm64，systemd）：' '' '```bash' 'curl -fsSL https://raw.githubusercontent.com/bunnya33/sub2api_monitor/main/bootstrap.sh | bash' '```' '' '[安装、管理和升级说明](https://github.com/bunnya33/sub2api_monitor/blob/main/server/README.md)') --generate-notes

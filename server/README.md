@@ -1,6 +1,28 @@
-# Sub2API Radar Server 0.8.0
+# Sub2API Radar Server 0.8.1
 
 Go 单机服务，配合 Qt 0.6.0 查看端。管理员只在服务器配置 sub2api 的 Admin API Key。服务启动即采集，完成后默认等待 60 秒再开始下一轮，即使没有在线客户端也照常执行。一个实例只运行一个采集循环，禁止同时为同一上游部署多个采集实例。
+
+## Linux 一键安装
+
+通过 SSH 登录使用 systemd 的 Debian / Ubuntu（amd64、arm64），在终端执行：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bunnya33/sub2api_monitor/main/bootstrap.sh | bash
+```
+
+需要 curl、tar、Python 3、coreutils、util-linux、iproute2 和系统账号工具，非 root 用户还需 sudo。脚本选取版本号最高的正式 server-v Release，校验 GitHub 资产摘要与 SHA256，调用包内的 install.sh。服务器不需要编译环境。指定版本可用 `curl -fsSL https://raw.githubusercontent.com/bunnya33/sub2api_monitor/main/bootstrap.sh | RADAR_VERSION=0.8.1 bash`，直接从指定标签下载并核对校验文件，不依赖 Python 3。
+
+首次填写上游地址、Admin API Key 和采集间隔。密钥输入不回显。安装器只创建缺失的配置和管理员，启用 systemd 开机启动，检查查看 API 和管理页面。安装成功不代表上游密钥有效，请登录后台核实同步状态。重复安装保留原配置、管理员、查看账号。不要把管理员密码填到 Qt 客户端。
+
+安装后执行 `sudo radar-server` 打开管理菜单，提供状态、日志、启停、重启、管理员账号、重置管理员密码、升级和卸载。卸载需输入 UNINSTALL，保留 /etc/radar-server/ 和 /var/lib/radar-server/。无交互时预先配置下方的 service.env；首次密码在 /run/radar-server-deploy/ 下，仅 root 可读，请按提示领取后删除。
+
+**离线安装：** 从 [Releases](https://github.com/bunnya33/sub2api_monitor/releases) 下载匹配的 tar.gz 和同名 .sha256 到新目录。以 amd64 为例：
+
+```bash
+sha256sum -c radar-server-0.8.1-linux-amd64.tar.gz.sha256
+tar -xzf radar-server-0.8.1-linux-amd64.tar.gz
+sudo bash install.sh
+```
 
 ## 自动构建与发布
 
@@ -12,7 +34,7 @@ Go 单机服务，配合 Qt 0.6.0 查看端。管理员只在服务器配置 sub
 
 后台由 Go 程序内嵌，部署不需要额外的 Node.js、数据库或前端容器。管理的是 Radar 查看账号，不会修改 sub2api 上游账号。0.6.0 用户沿用原数据目录和查看密码；升级前请先备份配置和数据目录。旧版本不识别停用状态，启用后台后不要将当前账号库直接交给旧版运行。
 
-首次安装和从 0.6.0 升级都**默认不开放后台**。在服务安装成功后，在受信任的本机终端初始化独立管理员，记录一次性展示的随机密码，然后重启。重复 init 不更换密码。
+通过一键安装或包内 install.sh 安装时已初始化后台。仅手动部署且没有管理员时，需要在受信任的本机终端初始化独立管理员，记录一次性展示的随机密码，然后重启。重复 init 不更换密码。
 
 ~~~bash
 sudo radar-server admin init
@@ -32,7 +54,7 @@ ssh -N -L 127.0.0.1:18788:127.0.0.1:8788 user@server
 - 管理员登录在服务端内存中保留，最长 8 小时，退出或服务重启即失效。忘记管理员名称执行 `sudo radar-server admin status`，忘记密码执行 `sudo radar-server admin rotate`，旧管理会话同时失效。Windows 使用同名子命令。不要将命令的凭据输出写入日志。
 - 通过 service.env 的 RADAR_ADMIN_LISTEN 设置本机管理端口，设为 off 并重启可关闭后台，保留账号。重新启用改回 127.0.0.1:8788 后重启。端口冲突会导致启动失败，请事先检查。没有 SSH 数字菜单。
 
-## Linux 首次安装
+## 手动部署（可选）
 
 适用于使用 systemd 的 Debian / Ubuntu（amd64 或 arm64）。需要 Bash、GNU coreutils、util-linux、iproute2、curl、useradd 和 systemd。使用与机器架构匹配的本地 tar.gz，解压后进入包含 deploy.sh 的目录。示例为 amd64；ARM 机器把文件名中的 amd64 改为 arm64。
 
@@ -49,14 +71,14 @@ sudoedit /etc/radar-server/service.env
 2. 安装并确认状态。脚本校验文件名和 SHA256，用专用低权限账号运行，开机启动。如果启动或健康检查失败，升级会尝试恢复上一版本。
 
 ~~~bash
-sudo bash ./deploy.sh deploy 0.8.0 ./radar-server-0.8.0-linux-amd64 ./radar-server-0.8.0-linux-amd64.sha256
+sudo bash ./deploy.sh deploy 0.8.1 ./radar-server-0.8.1-linux-amd64 ./radar-server-0.8.1-linux-amd64.sha256
 sudo radar-server status
 sudo radar-server logs
 ~~~
 
 程序位于 /opt/radar-server/releases/<版本>/app，current 指向当前版本；数据位于 /var/lib/radar-server/data，配置位于 /etc/radar-server/service.env。更新时只需执行新包的 deploy 命令，保留账号和配置。更新会短暂重启服务。修改配置后执行 sudo radar-server restart。安装脚本按固定的本机 8787 端口做健康检查，不要改动服务监听端口和数据目录。
 
-已有正式 Release 后，也可使用可信版本的 deploy.sh 在线安装：配置好上述 service.env 后，执行 `sudo bash ./deploy.sh install 0.8.0` 自动识别架构并下载对应的程序与 SHA256。仅有 Actions 构建产物、尚未发布的版本请使用上面的本地 deploy 命令。不要把未经核对的远程脚本直接传给 root 执行。
+也可配置好上述 service.env 后，执行 `sudo bash ./deploy.sh install 0.8.1` 下载并校验对应的程序。此底层命令只部署程序，首次安装推荐用上方的一键向导。
 
 3. 按上方说明启用 Web 后台分配查看账号，或继续使用以下本机命令。最后一个参数是明确授权的 sub2api 上游账号 ID 列表；all 包含未来新增的账号。每次创建或轮换密码仅显示一次，命令行参数无需包含密码。
 

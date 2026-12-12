@@ -25,7 +25,7 @@ try {
         [IO.File]::WriteAllText("$path.sha256", "$hash  $binary`n", [Text.Encoding]::ASCII)
         if ($env:GOOS -eq 'linux') {
             $archive = Join-Path $out "$name.tar.gz"
-            & tar -czf $archive README.md service.env.example deploy.sh -C $out $binary "$binary.sha256"
+            & tar -czf $archive README.md service.env.example install.sh deploy.sh -C $out $binary "$binary.sha256"
             if ($LASTEXITCODE -ne 0) { throw "Archive failed for $target" }
         } else {
             $archive = Join-Path $out "$name.zip"

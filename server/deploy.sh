@@ -23,6 +23,7 @@ fail() {
 }
 
 usage() {
+    printf '      %s menu|uninstall\n' "${0##*/}"
     printf '      %s install VERSION  (从 GitHub 正式服务端 Release 安装或升级)\n' "${0##*/}"
     printf '用法：%s deploy VERSION BINARY SHA256_FILE\n' "${0##*/}"
     printf '      %s status|logs|start|stop|restart\n' "${0##*/}"
@@ -33,7 +34,7 @@ usage() {
 linux_arch() {
     case $(uname -m) in
         x86_64) printf amd64 ;;
-        aarch64) printf arm64 ;;
+        aarch64|arm64) printf arm64 ;;
         *) fail '仅支持 Linux amd64 和 arm64。' ;;
     esac
 }
@@ -317,6 +318,9 @@ deploy() {
         mv -T -- "$staging/release" "$candidate"
     fi
     if [[ $candidate == "$previous" ]]; then
+        if [[ ${BASH_SOURCE[0]} != "$control_path" ]]; then
+            install -m 0755 "${BASH_SOURCE[0]}" "$control_path"
+        fi
         write_updater
         printf '版本 %s 和产物已安装。\n' "$version"
         show_status
@@ -345,8 +349,7 @@ deploy() {
     write_updater
     transaction=''
     printf '版本 %s 已通过健康检查。\n日志：%s logs\n' "$version" "$APP_ID"
-    printf '管理后台首次启用：sudo %s admin init，再执行 sudo %s restart。默认仅本机 http://127.0.0.1:8788/\n' "$APP_ID" "$APP_ID"
-    printf '账号管理：sudo %s viewer add NAME all 或逗号分隔的 ID\n' "$APP_ID"
+    printf '管理菜单：sudo %s\n' "$APP_ID"
     show_status
 }
 
@@ -370,8 +373,75 @@ show_logs() {
     journalctl --unit "$unit" --lines 80 --no-pager
 }
 
+uninstall() {
+    require_root
+    local answer dir
+    read -r -p '将停止并卸载 Radar Server，保留账号和配置。输入 UNINSTALL 确认：' answer
+    [[ $answer == UNINSTALL ]] || { printf '已取消。\n'; return; }
+    lock_service
+    exec {maintenance}>"$lock_dir/update-lock"
+    flock -n "$maintenance" || fail '更新正在进行。'
+    [[ -L $root/current && ! -L $root && ! -L $root/releases ]] || fail '目录布局异常，未卸载。'
+    grep -Fxq "# Managed by $APP_ID" "$unit_path" || fail '服务不属于本项目。'
+    grep -Fxq 'Description=Radar update requests' "/etc/systemd/system/$APP_ID-update.socket" || fail '更新服务不属于本项目。'
+    grep -Fxq "ExecStart=$control_path update-request" "/etc/systemd/system/$APP_ID-update@.service" || fail '更新助手不属于本项目。'
+    systemctl disable --now "$APP_ID-update.socket" "$unit"
+    rm -f -- "$unit_path" "/etc/systemd/system/$APP_ID-update.socket" "/etc/systemd/system/$APP_ID-update@.service" "$root/current"
+    for dir in "$root/releases/"*; do
+        if [[ -d $dir && ! -L $dir && ${dir##*/} =~ $version_pattern ]]; then
+            rm -f -- "$dir/app"
+            rmdir --ignore-fail-on-non-empty "$dir"
+        fi
+    done
+    systemctl daemon-reload
+    rm -f -- "$control_path"
+    printf '服务已卸载。保留 /etc/%s/ 和 /var/lib/%s/，重装时沿用。\n' "$APP_ID" "$APP_ID"
+}
+
+menu() {
+    local choice action answer
+    local -a elevate=()
+    if (( EUID != 0 )); then elevate=(sudo); fi
+    while true; do
+        printf '\nSub2API Radar · 服务管理\n'
+        show_status
+        printf '\n  1 查看状态    2 最近日志\n  3 启动服务    4 停止服务    5 重启服务\n'
+        printf '\n  6 管理员账号  7 重置管理员密码\n  8 更新服务    9 卸载服务\n\n  0 退出\n'
+        read -r -p '请选择：' choice || return 0
+        case $choice in
+            0) return ;;
+            1) continue ;;
+            2) action=logs ;;
+            3) action=start ;;
+            4|5|7)
+                case $choice in
+                    4) action=stop; prompt='停止服务会中断访问' ;;
+                    5) action=restart; prompt='重启会短暂中断访问' ;;
+                    7) action=rotate; prompt='重置管理员密码会撤销后台会话' ;;
+                esac
+                read -r -p "$prompt，确认？[y/N] " answer
+                [[ $answer == y || $answer == Y ]] || continue ;;
+            6) action='admin' ;;
+            8)
+                read -r -p '输入目标版本号，安装将重启服务（回车取消）：' answer
+                [[ -n $answer ]] || continue
+                "${elevate[@]}" "$control_path" install "$answer" || printf '未完成升级，请检查上方提示。\n'
+                continue ;;
+            9) "${elevate[@]}" "$control_path" uninstall || true; [[ -x $control_path ]] || return 0; continue ;;
+            *) printf '请输入 0 到 9。\n'; continue ;;
+        esac
+        case $action in
+            admin) "${elevate[@]}" "$control_path" admin status || true ;;
+            rotate) "${elevate[@]}" "$control_path" admin rotate || true ;;
+            *) "${elevate[@]}" "$control_path" "$action" || true ;;
+        esac
+    done
+}
+
 if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
-case ${1-status} in
+case ${1-menu} in
+    menu) menu ;;
+    uninstall) uninstall ;;
     install) shift; online_install "$@" ;;
     update-request) update_request ;;
     deploy) shift; deploy "$@" ;;

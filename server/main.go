@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-const version = "0.8.0"
+const version = "0.8.1"
 
 type service struct {
 	store    store

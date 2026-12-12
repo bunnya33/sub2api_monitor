@@ -1,4 +1,18 @@
-# Sub2API Quota Monitor
+# Sub2API Radar
+
+## Linux 服务器一键安装
+
+在使用 systemd 的 Debian / Ubuntu 服务器上执行（x86_64 或 ARM64）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/bunnya33/sub2api_monitor/main/bootstrap.sh | bash
+```
+
+安装器从 GitHub Release 下载并校验最新正式服务端，首次提示填写 Sub2API 地址、Admin API Key 和采集间隔。安装完成会显示后台地址、SSH 访问方式和一次性管理员密码。不需要 Git、Go 或 Node.js。
+
+管理命令：`sudo radar-server`。重复安装保留配置和账号。管理员在后台创建只读账号，供 [Qt 客户端](qt/README.md) 登录。详见[离线安装、后台更新和反向代理](server/README.md)。
+
+## 桌面端
 
 Windows 桌面浮球，查看 sub2api 0.2.8 接入的 Claude、OpenAI 等上游账号的 5 小时与 7 天额度。当前实现：**Electron + Vue 3 + Element Plus + TypeScript**。
 

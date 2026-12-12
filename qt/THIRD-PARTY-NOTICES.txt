@@ -1,0 +1,21 @@
+Sub2API Radar (Qt) - Third-party notices
+
+This build dynamically links the unmodified Qt 6.8.3 open source libraries:
+Qt Core, Gui, Widgets, Network, SVG and the deployed platform/image/network/TLS
+plugins. Qt is Copyright (C) The Qt Company Ltd. and other contributors and is
+used under the GNU Lesser General Public License version 3. The LGPL-3.0 and
+GPL-3.0 texts are included in licenses/. Qt third-party license texts extracted
+from the SDK's SPDX manifests are included there as well.
+
+Corresponding Qt source for this exact version:
+https://download.qt.io/archive/qt/6.8/6.8.3/single/qt-everywhere-src-6.8.3.tar.xz
+Qt build instructions: https://doc.qt.io/qt-6.8/windows-building.html
+The application links Qt DLLs dynamically; they may be replaced with compatible
+modified builds. The application does not prohibit reverse engineering for the
+purpose of debugging modifications to the LGPL-covered libraries.
+
+The Visual C++ Runtime is distributed under Microsoft's redistributable terms:
+https://visualstudio.microsoft.com/license-terms/vs2022-cruntime/
+System Windows DLLs and Schannel are supplied by Microsoft Windows.
+
+The application's icon and UI follow the existing Sub2API Radar project.

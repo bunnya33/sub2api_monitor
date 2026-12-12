@@ -1,0 +1,2 @@
+const {session,delay}=require('./session.cjs');const fs=require('node:fs/promises');
+(async()=>{const app=await session('Qt',{label:'visual'});await fs.writeFile('qt/build/qa-session.json',JSON.stringify({directory:app.directory,pid:app.child.pid}));await app.request('show',{surface:'settings'});console.log(JSON.stringify({directory:app.directory,pid:app.child.pid}));await app.exited;console.log(app.output);})().catch(console.error);
